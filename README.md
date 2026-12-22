@@ -7,6 +7,8 @@ This repository includes **two complete implementations** of the game:
 1. **Qt 6 Widgets Edition (`src/`, C++20)** — Native desktop client supporting **MinGW 64-bit** and **MSVC 2022 64-bit** builds on Windows (as well as standard cross-platform CMake builds on Linux/macOS).
 2. **Python / GTK 4 + libadwaita Edition (`general_game/`, `main.py`)** — Native Linux/GNOME desktop client using Cairo vector maps and charts, backed by a dependency-free pure-Python simulation engine.
 
+<img width="1677" height="1062" alt="image" src="https://github.com/user-attachments/assets/76bf757e-738e-47ac-baf1-2679a22801ad" />
+
 ---
 
 ## Gameplay & Features
