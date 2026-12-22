@@ -1,0 +1,47 @@
+# CMake & C++ build directories
+build/
+build-*/
+cmake-build-*/
+out/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+Testing/
+compile_commands.json
+
+# Compiled binaries & runtime libraries
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.exp
+*.obj
+*.o
+*.a
+*.lib
+*.so
+*.dylib
+
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local campaign save files
+*.general.json
+general_year_*.json
+campaign*.json
+
+# Editors & OS metadata
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

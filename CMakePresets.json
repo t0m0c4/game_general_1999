@@ -1,0 +1,51 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "msvc2022",
+      "displayName": "Qt 6.12.1 MSVC 2022 x64 (Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-msvc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "C:/Qt/6.12.1/msvc2022_64",
+        "CMAKE_MAKE_PROGRAM": "C:/Qt/Tools/Ninja/ninja.exe",
+        "CMAKE_CXX_COMPILER": "cl.exe"
+      }
+    },
+    {
+      "name": "mingw64",
+      "displayName": "Qt 6.12.1 MinGW 15.1.0 x64 (Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "C:/Qt/6.12.1/mingw_64",
+        "CMAKE_MAKE_PROGRAM": "C:/Qt/Tools/Ninja/ninja.exe",
+        "CMAKE_CXX_COMPILER": "C:/Qt/Tools/mingw1510_64/bin/g++.exe"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "msvc2022",
+      "configurePreset": "msvc2022"
+    },
+    {
+      "name": "mingw64",
+      "configurePreset": "mingw64"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "msvc2022",
+      "configurePreset": "msvc2022",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "mingw64",
+      "configurePreset": "mingw64",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
