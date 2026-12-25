@@ -96,6 +96,7 @@ class GameEngine:
         self.next_general_id: int = 1
         self.winner_id: Optional[int] = None
         self.game_over: bool = False
+        self.god_mode_enabled: bool = False
 
         self._init_new_game()
 
@@ -514,13 +515,37 @@ class GameEngine:
             if total_def_soldiers == 0:
                 def_power = 5.0 * def_mult
 
-            if atk_power > def_power:
+            if atk_state.god_invincible:
+                atk_wins = True
+                ratio = 3.0
+            elif def_state.god_invincible:
+                atk_wins = False
+                ratio = 3.0
+            else:
+                atk_wins = atk_power > def_power
+                ratio = (
+                    min(3.0, atk_power / max(1.0, def_power))
+                    if atk_wins
+                    else min(3.0, def_power / max(1.0, atk_power))
+                )
+
+            if atk_wins:
                 # Attacker Victory
-                ratio = min(3.0, atk_power / max(1.0, def_power))
-                atk_loss_rate = min(0.45, 0.08 + 0.22 / ratio)
+                atk_loss_rate = (
+                    0.0
+                    if atk_state.god_invincible
+                    else min(0.45, 0.08 + 0.22 / ratio)
+                )
                 def_loss_rate = min(0.75, 0.25 + 0.22 * ratio)
 
-                atk_losses = min(gen.soldiers - 1 if gen.soldiers > 1 else 0, int(round(gen.soldiers * atk_loss_rate)))
+                atk_losses = (
+                    0
+                    if atk_state.god_invincible
+                    else min(
+                        gen.soldiers - 1 if gen.soldiers > 1 else 0,
+                        int(round(gen.soldiers * atk_loss_rate)),
+                    )
+                )
                 gen.soldiers -= atk_losses
 
                 guard_losses = min(def_state.guard_soldiers, int(round(def_state.guard_soldiers * def_loss_rate)))
@@ -561,8 +586,11 @@ class GameEngine:
                 if self.rng.random() < (gen.intelligence / 120.0):
                     gen.skill = min(100, gen.skill + self.rng.randint(1, 3))
                 # Morale drops slightly from campaign weariness if losses were notable
-                morale_delta = 3 if atk_loss_rate < 0.15 else -int(round(atk_loss_rate * 22))
-                gen.morale = max(10, min(100, gen.morale + morale_delta))
+                if atk_state.god_invincible:
+                    gen.morale = 100
+                else:
+                    morale_delta = 3 if atk_loss_rate < 0.15 else -int(round(atk_loss_rate * 22))
+                    gen.morale = max(10, min(100, gen.morale + morale_delta))
 
                 msg = (
                     f"{atk_state.name} (Gen. {gen.name}) defeated {def_state.name}, "
@@ -601,22 +629,39 @@ class GameEngine:
                     )
             else:
                 # Defender Victory (Attack repelled)
-                ratio = min(3.0, def_power / max(1.0, atk_power))
                 atk_loss_rate = min(0.68, 0.22 + 0.20 * ratio)
-                def_loss_rate = min(0.35, 0.06 + 0.16 / ratio)
+                def_loss_rate = (
+                    0.0
+                    if def_state.god_invincible
+                    else min(0.35, 0.06 + 0.16 / ratio)
+                )
 
                 atk_losses = min(gen.soldiers, max(1, int(round(gen.soldiers * atk_loss_rate))))
                 gen.soldiers -= atk_losses
                 gen.morale = max(5, gen.morale - self.rng.randint(16, 28))
                 gen.experience += 2
 
-                guard_losses = min(def_state.guard_soldiers, int(round(def_state.guard_soldiers * def_loss_rate)))
+                guard_losses = (
+                    0
+                    if def_state.god_invincible
+                    else min(
+                        def_state.guard_soldiers,
+                        int(round(def_state.guard_soldiers * def_loss_rate)),
+                    )
+                )
                 def_state.guard_soldiers -= guard_losses
                 for dg in def_reserve_gens:
-                    dl = min(dg.soldiers, int(round(dg.soldiers * def_loss_rate * 0.7)))
+                    dl = (
+                        0
+                        if def_state.god_invincible
+                        else min(
+                            dg.soldiers,
+                            int(round(dg.soldiers * def_loss_rate * 0.7)),
+                        )
+                    )
                     dg.soldiers -= dl
                     dg.experience += 4
-                    dg.morale = min(100, dg.morale + 5)
+                    dg.morale = 100 if def_state.god_invincible else min(100, dg.morale + 5)
 
                 logs.append(
                     TurnLogEntry(
@@ -645,7 +690,11 @@ class GameEngine:
         consumption = self.expected_grain_consumption(st)
         st.grain += harvest
 
-        if st.grain >= consumption:
+        if st.god_invincible:
+            st.grain = max(0, st.grain - consumption)
+            st.stability = 100
+            famine = False
+        elif st.grain >= consumption:
             st.grain -= consumption
             famine = False
         else:
@@ -672,28 +721,31 @@ class GameEngine:
         st.treasury += tax_income - wages
 
         if st.treasury < 0:
-            st.stability = max(5, st.stability - self.rng.randint(10, 18))
-            # Unpaid wages cause desertion & scientist resignations
-            if st.guard_soldiers > 0:
-                deserted = max(1, st.guard_soldiers // 6)
-                st.guard_soldiers -= deserted
-            for g in st.generals:
-                g.morale = max(5, g.morale - 12)
-                if g.soldiers > 0:
-                    g.soldiers -= max(1, g.soldiers // 8)
-            if st.scientists > 0 and self.rng.random() < 0.65:
-                st.scientists = max(0, st.scientists - 1)
-                st.normalize_science_allocation()
-            st.treasury = 0
-            if st.is_player:
-                logs.append(
-                    TurnLogEntry(
-                        turn=turn_num,
-                        category="economy",
-                        message="TREASURY EMPTY! Unpaid wages triggered troop desertions and morale loss!",
-                        important=True,
+            if st.god_invincible:
+                st.treasury = 0
+            else:
+                st.stability = max(5, st.stability - self.rng.randint(10, 18))
+                # Unpaid wages cause desertion & scientist resignations
+                if st.guard_soldiers > 0:
+                    deserted = max(1, st.guard_soldiers // 6)
+                    st.guard_soldiers -= deserted
+                for g in st.generals:
+                    g.morale = max(5, g.morale - 12)
+                    if g.soldiers > 0:
+                        g.soldiers -= max(1, g.soldiers // 8)
+                if st.scientists > 0 and self.rng.random() < 0.65:
+                    st.scientists = max(0, st.scientists - 1)
+                    st.normalize_science_allocation()
+                st.treasury = 0
+                if st.is_player:
+                    logs.append(
+                        TurnLogEntry(
+                            turn=turn_num,
+                            category="economy",
+                            message="TREASURY EMPTY! Unpaid wages triggered troop desertions and morale loss!",
+                            important=True,
+                        )
                     )
-                )
 
         # 3. Stability & Riots check
         # High taxes erode stability; moderate/low taxes let it recover
@@ -777,7 +829,7 @@ class GameEngine:
 
             # Old age check
             died = False
-            if g.age >= 64:
+            if g.age >= 64 and not st.god_invincible:
                 death_prob = min(0.45, (g.age - 62) * 0.045)
                 if self.rng.random() < death_prob:
                     died = True
@@ -1012,6 +1064,134 @@ class GameEngine:
             allocated += 1
             idx += 1
 
+    # --- Hidden God Mode Actions ---
+
+    def set_god_mode_enabled(self, enabled: bool) -> None:
+        self.god_mode_enabled = enabled
+        if not enabled:
+            self.player.god_invincible = False
+
+    def god_set_invincible(self, invincible: bool) -> None:
+        self.player.god_invincible = invincible
+        if invincible:
+            self.god_mode_enabled = True
+
+    def god_add_resources(
+        self,
+        treasury: int = 0,
+        grain: int = 0,
+        peasants: int = 0,
+        soldiers: int = 0,
+        scientists: int = 0,
+    ) -> None:
+        p = self.player
+        if p.eliminated:
+            return
+        p.treasury += treasury
+        p.grain += grain
+        p.peasants += peasants
+        p.guard_soldiers += soldiers
+        p.scientists += scientists
+        if scientists != 0:
+            p.normalize_science_allocation()
+
+    def god_boost_science(self, add_levels: int = 3) -> None:
+        p = self.player
+        if p.eliminated:
+            return
+        for b in ScienceBranch:
+            p.science_levels[b] = max(1, min(30, p.science_levels[b] + add_levels))
+
+    def god_spawn_legend_general(self) -> Optional[General]:
+        p = self.player
+        if p.eliminated:
+            return None
+        fname = self.rng.choice(GENERAL_FIRST_NAMES)
+        lname = self.rng.choice(GENERAL_LAST_NAMES)
+        legend = General(
+            id=self.next_general_id,
+            name=f"Archon {fname} {lname}",
+            age=20,
+            speed=99,
+            intelligence=99,
+            skill=99,
+            morale=100,
+            experience=100,
+            soldiers=0,
+        )
+        self.next_general_id += 1
+        p.generals.append(legend)
+        return legend
+
+    def god_restore_morale(self) -> None:
+        p = self.player
+        if p.eliminated:
+            return
+        p.stability = 100
+        for g in p.generals:
+            g.morale = 100
+
+    def god_weaken_state(self, target_state_id: int) -> bool:
+        target = self.state_by_id(target_state_id)
+        if target is None or target.id == self.player.id or target.eliminated:
+            return False
+        orig_total = target.total_soldiers
+        target.guard_soldiers = target.guard_soldiers // 4
+        for g in target.generals:
+            g.soldiers = g.soldiers // 4
+            g.morale = 25
+        floor = min(10, orig_total)
+        if target.total_soldiers < floor:
+            target.guard_soldiers += floor - target.total_soldiers
+        target.grain = max(0, target.grain // 4)
+        target.treasury = max(0, int(target.treasury * 0.25))
+        target.stability = 25
+        return True
+
+    def god_annex_state(self, target_state_id: int) -> bool:
+        p = self.player
+        target = self.state_by_id(target_state_id)
+        if target is None or target.id == p.id or p.eliminated or target.eliminated:
+            return False
+
+        for i, owner in enumerate(self.world_map.owners):
+            if owner == target.id:
+                self.world_map.owners[i] = p.id
+
+        p.territory = self.world_map.count_territory_km2(p.id)
+        p.grain += target.grain
+        p.treasury += max(0, target.treasury)
+        p.peasants += target.peasants
+
+        target.territory = 0
+        target.grain = 0
+        target.treasury = 0
+        target.peasants = 0
+        target.guard_soldiers = 0
+        target.scientists = 0
+        target.normalize_science_allocation()
+        target.generals.clear()
+        target.eliminated = True
+
+        self.turn_logs.append(
+            TurnLogEntry(
+                turn=self.turn,
+                category="war",
+                message=f"{target.name} surrendered completely to {p.name}.",
+                important=True,
+            )
+        )
+
+        if len(self.living_states()) == 1:
+            self.game_over = True
+            self.winner_id = p.id
+        return True
+
+    def god_annex_all_rivals(self) -> None:
+        for st in list(self.states):
+            if st.id != self.player.id and not st.eliminated:
+                self.god_annex_state(st.id)
+
     # --- Serialization ---
 
     def to_dict(self) -> dict:
@@ -1049,6 +1229,7 @@ class GameEngine:
         obj.next_general_id = data["next_general_id"]
         obj.winner_id = data.get("winner_id")
         obj.game_over = data.get("game_over", False)
+        obj.god_mode_enabled = False
         obj.world_map = WorldMap.from_dict(data["world_map"])
         obj.states = [State.from_dict(s) for s in data["states"]]
         obj.candidates = [General.from_dict(c) for c in data["candidates"]]

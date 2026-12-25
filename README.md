@@ -163,7 +163,7 @@ python3 -m unittest discover -s tests -v
 | **Load Campaign** | `Ctrl+O` | `Ctrl+O` |
 | **Switch Tabs** | `1` – `5` | Header View Switcher |
 | **Quick Attack** | Double-click bordering rival on map | Select neighbor on map → *Order Attack* |
-| **Sandbox / God Console** | `Ctrl+Shift+G` | — |
+| **Sandbox / God Console** | `Ctrl+Shift+G` | `Ctrl+Shift+G` |
 
 ---
 

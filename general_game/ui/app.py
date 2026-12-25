@@ -14,6 +14,7 @@ from gi.repository import Adw, Gio, Gtk
 
 from ..engine import GameEngine
 from ..models import GameConfig
+from .god_mode_dialog import GodModeDialog
 from .panels import (
     EconomyPanel,
     GeneralsPanel,
@@ -30,6 +31,7 @@ class GeneralWindow(Adw.ApplicationWindow):
         super().__init__(application=app, title="General")
         self.set_default_size(1160, 760)
         self.engine = GameEngine(GameConfig())
+        self._god_dialog: Optional[GodModeDialog] = None
 
         # Toast overlay wrapping ToolbarView
         self.toast_overlay = Adw.ToastOverlay()
@@ -136,6 +138,8 @@ class GeneralWindow(Adw.ApplicationWindow):
             ("load-game", lambda *_: self._on_load_game()),
             ("help", lambda *_: self._show_help_dialog()),
             ("end-turn", lambda *_: self._on_end_turn(None)),
+            # Hidden god mode hotkey (intentionally absent from menus and Help)
+            ("god-mode", lambda *_: self._show_god_mode_dialog()),
         ):
             act = Gio.SimpleAction.new(name, None)
             act.connect("activate", cb)
@@ -147,6 +151,9 @@ class GeneralWindow(Adw.ApplicationWindow):
             app.set_accels_for_action("win.new-game", ["<Control>n"])
             app.set_accels_for_action("win.save-game", ["<Control>s"])
             app.set_accels_for_action("win.load-game", ["<Control>o"])
+            app.set_accels_for_action(
+                "win.god-mode", ["<Control><Shift>g", "<Control><Shift>G"]
+            )
 
     def show_toast(self, message: str) -> None:
         toast = Adw.Toast.new(message)
@@ -154,6 +161,7 @@ class GeneralWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(toast)
 
     def refresh_all(self) -> None:
+        self.set_title("General [GOD]" if self.engine.god_mode_enabled else "General")
         p = self.engine.player
         self.kpi_labels["year"].set_text(f"Year {self.engine.turn}")
         self.kpi_labels["territory"].set_text(f"Territory: {p.territory:,} km²")
@@ -298,6 +306,22 @@ class GeneralWindow(Adw.ApplicationWindow):
                 self.show_toast(f"Loaded Year {self.engine.turn} from {Path(path).name}")
             except Exception as exc:
                 self.show_toast(f"Failed to load save: {exc}")
+
+    def _show_god_mode_dialog(self) -> None:
+        if self._god_dialog is not None:
+            return
+        self.engine.set_god_mode_enabled(True)
+        self.refresh_all()
+
+        def on_state_changed(toast: Optional[str]) -> None:
+            self.refresh_all()
+            if toast:
+                self.show_toast(toast)
+
+        dlg = GodModeDialog(self.engine, on_state_changed)
+        self._god_dialog = dlg
+        dlg.connect("closed", lambda *_: setattr(self, "_god_dialog", None))
+        dlg.present(self)
 
     def _show_help_dialog(self) -> None:
         dlg = Adw.AlertDialog(

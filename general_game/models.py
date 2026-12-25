@@ -157,6 +157,7 @@ class State:
 
     generals: List[General] = field(default_factory=list)
     eliminated: bool = False
+    god_invincible: bool = False
     relations: Dict[int, int] = field(default_factory=dict)  # state_id -> -100..100
     history: List[StateHistoryPoint] = field(default_factory=list)
 
